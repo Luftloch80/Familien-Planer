@@ -7,6 +7,7 @@
 //                                             Lerninhalte erzeugen, als neues Thema
 //                                             speichern oder an ein bestehendes anhängen
 // POST api.php?action=update   {"id":123,"epoche":"…"} -> Epoche/Titel ändern
+// POST api.php?action=merge    {"ziel":1,"quelle":4,"titel":"…"} -> Themen zusammenführen (Admin)
 // POST api.php?action=delete   {"id":123}  -> Thema löschen
 //
 // Alle Aktionen außer list verlangen eine Anmeldung (Header X-Lernhilfe-Token).
@@ -443,6 +444,12 @@ try {
         analyze();
     } elseif ($action === 'update' && $method === 'POST') {
         updateThema();
+    } elseif ($action === 'merge' && $method === 'POST') {
+        // Nur Admins: Thema "quelle" in Thema "ziel" einfügen
+        requireAdmin();
+        $body = readJsonBody();
+        if (!mergeThemen(db(), (int)($body['ziel'] ?? 0), (int)($body['quelle'] ?? 0), (string)($body['titel'] ?? ''))) fail(400, 'Zusammenführen nicht möglich');
+        echo json_encode(['ok' => true, 'themen' => loadThemen()], JSON_FLAGS);
     } elseif ($action === 'delete' && $method === 'POST') {
         deleteThema();
     } else {

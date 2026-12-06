@@ -100,6 +100,15 @@ function db(): PDO
                 ->execute(['k' . bin2hex(random_bytes(6)), $name, $farben[$n++ % count($farben)]]);
         }
     });
+    // Geometrie: Winkel-Thema und Dreieck-Thema zu einem Thema zusammenführen
+    einmalig($pdo, 'merge_geometrie_2026_12_06', function (PDO $pdo) {
+        $s = $pdo->prepare("SELECT id FROM lernhilfe_themen WHERE fach = 'mathe' AND besitzer IS NULL AND titel LIKE ? ORDER BY id LIMIT 1");
+        $s->execute(['Winkelbeziehungen%']);
+        $winkel = (int)$s->fetchColumn();
+        $s->execute(['Das Dreieck%']);
+        $dreieck = (int)$s->fetchColumn();
+        if ($winkel && $dreieck) mergeThemen($pdo, $winkel, $dreieck, 'Geometrie: Winkel und Dreiecke');
+    });
     // Gibt es noch keinen Admin, wird "Admin" angelegt. Sein erstes Passwort
     // kann nur mit dem Zugangscode (Secret LERNHILFE_CODE) festgelegt werden.
     $admins = (int)$pdo->query("SELECT COUNT(*) FROM lernhilfe_kinder WHERE rolle = 'admin'")->fetchColumn();
@@ -114,6 +123,42 @@ function db(): PDO
         }
     }
     return $pdo;
+}
+
+// Zwei Themen zusammenführen: Inhalt von $quelleId wird an $zielId angehängt
+// (doppelte Vokabeln und Stolperfallen fallen weg), danach wird die Quelle gelöscht.
+function mergeThemen(PDO $pdo, int $zielId, int $quelleId, string $titel = ''): bool
+{
+    if ($zielId === $quelleId) return false;
+    $s = $pdo->prepare('SELECT * FROM lernhilfe_themen WHERE id = ?');
+    $s->execute([$zielId]);
+    $ziel = $s->fetch();
+    $s->execute([$quelleId]);
+    $quelle = $s->fetch();
+    if (!$ziel || !$quelle) return false;
+    $z = json_decode($ziel['data'], true) ?: [];
+    $q = json_decode($quelle['data'], true) ?: [];
+    $seen = [];
+    foreach ($z['vokabeln'] ?? [] as $v) $seen[mb_strtolower(trim((string)($v['begriff'] ?? '')))] = true;
+    foreach ($q['vokabeln'] ?? [] as $v) {
+        $k = mb_strtolower(trim((string)($v['begriff'] ?? '')));
+        if ($k !== '' && !isset($seen[$k])) { $z['vokabeln'][] = $v; $seen[$k] = true; }
+    }
+    $z['grammatik'] = array_merge($z['grammatik'] ?? [], $q['grammatik'] ?? []);
+    $z['stolperfallen'] = array_values(array_unique(array_merge($z['stolperfallen'] ?? [], $q['stolperfallen'] ?? [])));
+    $z['uebungen'] = array_merge($z['uebungen'] ?? [], $q['uebungen'] ?? []);
+    $z['verlauf'] = array_merge($z['verlauf'] ?? [], $q['verlauf'] ?? []);
+    if (trim((string)($q['zusammenfassung'] ?? '')) !== '') {
+        $z['zusammenfassung'] = trim(($z['zusammenfassung'] ?? '') . ' ' . $q['zusammenfassung']);
+    }
+    if (trim((string)($z['epoche'] ?? '')) === '') $z['epoche'] = $q['epoche'] ?? '';
+    $neuerTitel = trim($titel) !== '' ? mb_substr(trim($titel), 0, 255) : $ziel['titel'];
+    $pdo->prepare('UPDATE lernhilfe_themen SET data = ?, titel = ? WHERE id = ?')
+        ->execute([json_encode($z, JSON_FLAGS), $neuerTitel, $zielId]);
+    // Ergänzungen, die auf die Quelle zeigten, gehören jetzt zum Ziel
+    $pdo->prepare('UPDATE lernhilfe_themen SET basis = ? WHERE basis = ?')->execute(['thema-' . $zielId, 'thema-' . $quelleId]);
+    $pdo->prepare('DELETE FROM lernhilfe_themen WHERE id = ?')->execute([$quelleId]);
+    return true;
 }
 
 // Führt $schritt genau einmal aus (Merker in lernhilfe_meta)

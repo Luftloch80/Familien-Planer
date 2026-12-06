@@ -1312,6 +1312,11 @@
     }
   }
 
+  // Themen, die ein Admin mit Thema t zusammenführen kann: gleiches Fach, gleiche Sichtbarkeit
+  function mergeKandidaten(t) {
+    return remote.filter((x) => x.id !== t.id && x.fach === t.fach && !!x.privat === !!t.privat);
+  }
+
   // ---------- Themenseite ----------
   function renderSubject(subj, tab, tabs) {
     document.title = `${subj.name} – Lernflix`;
@@ -1338,6 +1343,11 @@
         ${t && t.static ? `<p class="muted small">Epoche: ${esc((t.data && t.data.epoche) || OHNE_EPOCHE)}</p>` : ''}
         ${t && !t.static ? `<p class="muted small">Aus ${verlauf.reduce((n, v) => n + (v.fotos || 0), 0)} Fotos erstellt${verlauf.length > 1 ? ` (${verlauf.length} Auswertungen)` : ''}.
         ${darfLoeschen(t) ? '<button type="button" class="link" id="delTopic">Thema löschen</button>' : ''}</p>` : ''}
+        ${t && !t.static && isAdmin() && mergeKandidaten(t).length ? `<form class="epoche-form" id="mergeForm">
+          <label for="mergeSel">Zusammenführen mit</label>
+          <select id="mergeSel">${mergeKandidaten(t).map((x) => `<option value="${x.id}">${esc(x.titel)}</option>`).join('')}</select>
+          <button class="btn" type="submit">Zusammenführen</button>
+        </form>` : ''}
       </footer>`;
     const view = document.getElementById('view');
     ({
@@ -1363,6 +1373,23 @@
         alert('Speichern hat nicht geklappt: ' + err.message);
       }
       btn.disabled = false;
+    });
+    const mf = document.getElementById('mergeForm');
+    if (mf) mf.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const quelle = remote.find((x) => String(x.id) === mf.querySelector('select').value);
+      if (!quelle) return;
+      const titel = prompt(`„${quelle.titel}“ wird in dieses Thema eingefügt und danach gelöscht.\nTitel des zusammengeführten Themas:`, t.titel);
+      if (titel === null) return;
+      try {
+        const r = await fetch(API + '?action=merge', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()), body: JSON.stringify({ ziel: t.id, quelle: quelle.id, titel }) });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || r.status);
+        setRemote(d.themen);
+        route(true);
+      } catch (err) {
+        alert('Zusammenführen hat nicht geklappt: ' + err.message);
+      }
     });
     const del = document.getElementById('delTopic');
     if (del) del.addEventListener('click', () => deleteTopic(subj));
