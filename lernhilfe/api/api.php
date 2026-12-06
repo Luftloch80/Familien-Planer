@@ -140,6 +140,7 @@ function schema(): array
         'titel' => ['type' => 'string', 'description' => 'Kurzer Titel des Themas (bei Ergänzung: Titel des neuen Abschnitts)'],
         'epoche' => ['type' => 'string', 'description' => 'Name der Epoche (Waldorfschule), z. B. "Geometrie", "Mittelalter", "Pflanzenkunde". Bei Ergänzung die Epoche des bestehenden Themas. Leer bei Fächern ohne Epochenunterricht (meist Fremdsprachen).'],
         'zusammenfassung' => ['type' => 'string', 'description' => 'Ein bis zwei Sätze, worum es geht (für spätere Zuordnung)'],
+        'kurz' => ['type' => 'string', 'description' => 'Ganz kurze Stichwortzeile für die Themenkarte: 3 bis 5 Stichworte, mit " · " getrennt, höchstens 80 Zeichen'],
         'sprache' => ['type' => 'string', 'enum' => ['', 'en', 'fr', 'es', 'la', 'de'], 'description' => 'Sprache der Vokabeln (Fremdsprache), sonst leer'],
         'vokabeln' => ['type' => 'array', 'items' => $obj([
             'begriff' => ['type' => 'string', 'description' => 'Wort/Ausdruck in der Fremdsprache bzw. Fachbegriff'],
@@ -370,6 +371,7 @@ function saveResult(array $r, array $themen, int $fotos, string $owner, bool $fu
         if ($basis) $fach = $basisFach;
         $d = $neuerTeil + [
             'zusammenfassung' => $r['zusammenfassung'],
+            'kurz' => mb_substr(trim((string)($r['kurz'] ?? '')), 0, 120),
             'epoche' => $basis ? $basisEpoche : trim((string)($r['epoche'] ?? '')),
             'sprache' => $r['sprache'] ?? '',
             'verlauf' => [['datum' => $now, 'fotos' => $fotos, 'titel' => $r['titel']]],

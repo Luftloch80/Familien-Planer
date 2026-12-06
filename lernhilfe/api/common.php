@@ -181,6 +181,15 @@ function db(): PDO
         ];
         $pdo->prepare('UPDATE lernhilfe_themen SET data = ? WHERE id = ?')->execute([json_encode($d, JSON_FLAGS), $row['id']]);
     });
+    einmalig($pdo, 'kurz_geometrie_2026_12_06', function (PDO $pdo) {
+        $s = $pdo->prepare("SELECT id, data FROM lernhilfe_themen WHERE fach = 'mathe' AND titel = 'Geometrie: Winkel und Dreiecke'");
+        $s->execute();
+        foreach ($s->fetchAll() as $row) {
+            $d = json_decode($row['data'], true) ?: [];
+            $d['kurz'] = 'Scheitel-, Neben-, Stufen- und Wechselwinkel · Dreieck beschriften · Dreiecksarten';
+            $pdo->prepare('UPDATE lernhilfe_themen SET data = ? WHERE id = ?')->execute([json_encode($d, JSON_FLAGS), $row['id']]);
+        }
+    });
     // Gibt es noch keinen Admin, wird "Admin" angelegt. Sein erstes Passwort
     // kann nur mit dem Zugangscode (Secret LERNHILFE_CODE) festgelegt werden.
     $admins = (int)$pdo->query("SELECT COUNT(*) FROM lernhilfe_kinder WHERE rolle = 'admin'")->fetchColumn();
@@ -224,6 +233,7 @@ function mergeThemen(PDO $pdo, int $zielId, int $quelleId, string $titel = ''): 
         $z['zusammenfassung'] = trim(($z['zusammenfassung'] ?? '') . ' ' . $q['zusammenfassung']);
     }
     if (trim((string)($z['epoche'] ?? '')) === '') $z['epoche'] = $q['epoche'] ?? '';
+    if (trim((string)($q['kurz'] ?? '')) !== '') $z['kurz'] = trim(($z['kurz'] ?? '') !== '' ? $z['kurz'] . ' · ' . $q['kurz'] : $q['kurz']);
     $neuerTitel = trim($titel) !== '' ? mb_substr(trim($titel), 0, 255) : $ziel['titel'];
     $pdo->prepare('UPDATE lernhilfe_themen SET data = ?, titel = ? WHERE id = ?')
         ->execute([json_encode($z, JSON_FLAGS), $neuerTitel, $zielId]);

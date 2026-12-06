@@ -731,15 +731,29 @@
       </section>`).join('') || '<p class="muted">Noch keine Themen.</p>'}
       ${darfMaterial() ? `<a class="btn" href="#/fotos">📷 Neues Material zu ${esc(fachName(fach))} hinzufügen</a>` : ''}`;
   }
+  // Kurze Stichwortzeile für Themenkarten
+  const BUILTIN_KURZ = {
+    mathe: 'Rechteck · Dreieck · Quader und Würfel · Einheiten umrechnen',
+    englisch: 'Vokabeln Kapitel 2 · Simple Present · Adverbs · If-Clauses Typ 2',
+    franz: 'Vokabeln Chapitre 1–3 · Le passé récent',
+  };
+  function kurzVon(x) {
+    if (x.builtin) return BUILTIN_KURZ[x.subj.id] || '';
+    const d = (x.t && x.t.data) || {};
+    if (d.kurz) return d.kurz;
+    const titel = (d.grammatik || []).map((g) => String(g.titel || '').replace(/^\d+\.\s*/, '')).filter(Boolean);
+    let out = titel.slice(0, 4).join(' · ');
+    if (titel.length > 4) out += ' …';
+    return out;
+  }
+
   function topicCard(x) {
     const p = progressOf(x.subj);
-    const d = x.t ? x.t.data || {} : null;
-    const when = x.t && x.t.updated_at ? new Date(String(x.t.updated_at).replace(' ', 'T')).toLocaleDateString('de-DE') : '';
+    const kurz = kurzVon(x);
     return `<a class="topic-card" href="${x.subj.route}">
       <span class="topic-title">${esc(x.title)}${x.t && x.t.basis ? ' <span class="tag">Ergänzung</span>' : ''}${x.t && x.t.privat ? ' <span class="tag">🔒 nur für dich</span>' : ''}</span>
-      <span class="muted small">${x.builtin ? 'aus dem Lernheft' : `aus Fotos${when ? ' · zuletzt ' + when : ''}`}${d && d.zusammenfassung ? ' · ' + esc(d.zusammenfassung) : ''}</span>
-      <span class="progress"><span style="width:${Math.round(p.pct * 100)}%"></span></span>
-      <span class="muted small">${p.text || 'Noch nicht geübt'}</span>
+      ${kurz ? `<span class="muted small topic-kurz">${esc(kurz)}</span>` : ''}
+      <span class="progress" title="${esc(p.text || 'Noch nicht geübt')}"><span style="width:${Math.round(p.pct * 100)}%"></span></span>
     </a>`;
   }
 

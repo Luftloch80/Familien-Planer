@@ -32,6 +32,7 @@ window.LERN.themen = [
    "epoche": "Menschenkunde",
    "zusammenfassung": "Skelettarten, Knochen (lateinische Namen), Knochenaufbau und -typen, Fuß, Hand, Wirbelsäule, Gelenke, Sehnen und Bänder, Muskeln, Muskelkater.",
    "sprache": "la",
+  "kurz": "Skelettarten · Knochen und Knochentypen · Fuß, Hand, Wirbelsäule · Gelenke · Muskeln",
    "wissen_titel": "Wissen",
    "vokabeln": [
     {
