@@ -532,7 +532,7 @@
     if (parts[0] === 'druck' && parts[1]) {
       currentFach = parts[1];
       renderSide();
-      return renderPrint(parts[1], parts[2] || '-');
+      return renderPrint(parts[1], parts[2] || '-', parts[3] || '');
     }
     if (parts[0] === 't' && parts[1]) {
       const t = alleThemen().find((x) => String(x.id) === parts[1]);
@@ -614,13 +614,14 @@
     return `<span class="pblank ${len > 22 ? 'wide' : ''}" style="${len > 22 ? '' : `min-width:${Math.max(6, len + 3)}ch`}"></span>`;
   }
 
-  function renderPrint(fach, key) {
+  function renderPrint(fach, key, nur) {
     const epoche = key === '-' ? '' : decodeURIComponent(key);
     const group = epochenOf(fach).find((g) => g.name === epoche);
-    const topics = group ? group.topics : [];
+    // nur = id eines einzelnen Themas: Zusammenfassung nur dieses Themas
+    const topics = (group ? group.topics : []).filter((x) => !nur || x.subj.id === nur);
     const opt = Object.assign({ wissen: true, vokabeln: true, test: true, uebungen: true, loesungen: true }, store.prefs.print || {});
-    const eName = epoche || OHNE_EPOCHE;
-    const docTitle = `Lernheft ${fachName(fach)} – ${eName}`;
+    const eName = nur && topics.length ? topics[0].title : epoche || OHNE_EPOCHE;
+    const docTitle = `${nur ? 'Zusammenfassung' : 'Lernheft'} ${fachName(fach)} – ${eName}`;
     document.title = docTitle;
     document.body.dataset.subject = ORDER.includes(fach) ? fach : '';
 
@@ -686,7 +687,7 @@
       </div>
       <article class="print-doc">
         <header class="p-cover">
-          <div class="p-kicker">Lernheft · ${esc(fachName(fach))}</div>
+          <div class="p-kicker">${nur ? 'Zusammenfassung' : 'Lernheft'} · ${esc(fachName(fach))}${nur && epoche ? ' · Epoche ' + esc(epoche) : ''}</div>
           <h1>${esc(eName)}</h1>
           <div class="p-name">Name: <span></span> Datum: <span></span></div>
           ${topics.length > 1 ? `<ol class="p-toc">${topics.map((x) => `<li>${esc(x.title)}</li>`).join('')}</ol>` : ''}
@@ -697,7 +698,7 @@
     app.querySelectorAll('[data-opt]').forEach((c) => c.addEventListener('change', () => {
       store.prefs.print = Object.assign({}, opt, { [c.dataset.opt]: c.checked });
       save();
-      renderPrint(fach, key);
+      renderPrint(fach, key, nur);
     }));
     app.querySelector('#doPrint').addEventListener('click', () => window.print());
   }
@@ -1345,7 +1346,10 @@
         <span class="subject-icon" aria-hidden="true">${subj.icon}</span>
         <div><h1>${esc(subj.name)}</h1><p>${esc(subj.subtitle)}</p></div>
       </header>
-      ${tabs.some((x) => x[0] === 'videos') && tab !== 'videos' ? `<a class="btn primary video-cta" href="${subj.route}/videos">🎬 Erklärvideos ansehen</a>` : ''}
+      <div class="topic-cta">
+        ${tabs.some((x) => x[0] === 'videos') && tab !== 'videos' ? `<a class="btn primary" href="${subj.route}/videos">🎬 Erklärvideos ansehen</a>` : ''}
+        <a class="btn" href="${printLink(subj.fach, epocheOf(t ? { t } : { builtin: true, subj }))}/${encodeURIComponent(subj.id)}">📄 Zusammenfassung als PDF</a>
+      </div>
       <div class="tabs" role="tablist">${tabs.map(([id, label]) =>
         `<a role="tab" href="${subj.route}/${id}" class="${id === tab ? 'active' : ''}" aria-selected="${id === tab}">${label}</a>`).join('')}</div>
       <div id="view"></div>
