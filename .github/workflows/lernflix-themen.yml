@@ -1,0 +1,31 @@
+name: Lernflix Themen anzeigen
+
+# Nur lesend: listet die gemeinsamen Themen der Lernflix-Datenbank auf
+# (Fach, Epoche, Titel, Inhalt kurz), um Doppelungen zu finden.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/lernflix-themen.yml']
+
+jobs:
+  anzeigen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Themen auflisten
+        env:
+          SITE: ${{ secrets.LERNHILFE_URL || 'https://lernhilfe.luftloch.com' }}
+        run: |
+          curl -sS -m 30 "$SITE/api/api.php?action=list" -o themen.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('themen.json'))
+          for t in sorted(d.get('themen', []), key=lambda t: (t['fach'], t.get('updated_at') or '')):
+              x = t.get('data') or {}
+              print(f"#{t['id']} [{t['fach']}] {t['titel']}  | Epoche: {x.get('epoche','')} | Basis: {t.get('basis')} | zuletzt: {t.get('updated_at')}")
+              print(f"   Zusammenfassung: {x.get('zusammenfassung','')}")
+              print(f"   {len(x.get('vokabeln',[]))} Vokabeln, {len(x.get('grammatik',[]))} Erklärungen, {len(x.get('uebungen',[]))} Übungen")
+              print("   Erklärungen: " + " / ".join(g.get('titel','') for g in x.get('grammatik',[])))
+              print("   Übungen: " + " / ".join(u.get('titel','') for u in x.get('uebungen',[])))
+              print("   Auswertungen: " + " / ".join(f"{v.get('datum','')[:10]} {v.get('titel','')} ({v.get('fotos','?')} Fotos)" for v in x.get('verlauf',[])))
+          PY
