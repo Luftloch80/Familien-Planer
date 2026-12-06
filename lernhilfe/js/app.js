@@ -1345,6 +1345,7 @@
         <span class="subject-icon" aria-hidden="true">${subj.icon}</span>
         <div><h1>${esc(subj.name)}</h1><p>${esc(subj.subtitle)}</p></div>
       </header>
+      ${tabs.some((x) => x[0] === 'videos') && tab !== 'videos' ? `<a class="btn primary video-cta" href="${subj.route}/videos">🎬 Erklärvideos ansehen</a>` : ''}
       <div class="tabs" role="tablist">${tabs.map(([id, label]) =>
         `<a role="tab" href="${subj.route}/${id}" class="${id === tab ? 'active' : ''}" aria-selected="${id === tab}">${label}</a>`).join('')}</div>
       <div id="view"></div>

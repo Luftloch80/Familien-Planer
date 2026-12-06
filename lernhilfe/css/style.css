@@ -265,7 +265,7 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .subject-head h1 { margin: 0; font-size: 1.8rem; }
 .subject-head p { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
 
-.tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 2px solid var(--border); margin-bottom: 18px; scrollbar-width: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px 4px; border-bottom: 2px solid var(--border); margin-bottom: 18px; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs a { white-space: nowrap; padding: 10px 14px; text-decoration: none; color: var(--muted); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -2px; }
 .tabs a.active { color: var(--accent); border-color: var(--accent); }
@@ -628,3 +628,6 @@ select, input[type=text], input[type=password], textarea { background: #2a2a2a; 
 .v-box rect { fill: #fff; stroke: #1d2233; stroke-width: 1.5; }
 .v-box text { font-size: 13.5px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; fill: #1d2233; }
 @media (prefers-reduced-motion: reduce) { .v-el, .v-draw { transition: none; } .v-el.v-hi { animation: none; } }
+
+.video-cta { margin: 0 0 14px; }
+@media (max-width: 520px) { .tabs a { padding: 8px 10px; font-size: .95rem; } }
