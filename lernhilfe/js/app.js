@@ -576,7 +576,7 @@
     }
     if (subj.grammar && subj.grammar.length) t.push(['grammatik', subj.grammarLabel || 'Grammatik']);
     if (subj.exercises && subj.exercises.length) t.push(['uebungen', 'Übungen']);
-    if (L.videos && L.videos.fuer(subj.name).length) t.push(['videos', '🎬 Videos']);
+    if (videosFuer(subj).length) t.push(['videos', '🎬 Videos']);
     if (!t.length) t.push(['leer', 'Inhalt']);
     return t;
   }
@@ -1204,6 +1204,7 @@
       if (r.anzahl.vokabeln) parts.push(`${r.anzahl.vokabeln} Vokabeln`);
       if (r.anzahl.grammatik) parts.push(`${r.anzahl.grammatik} Erklärungen`);
       if (r.anzahl.uebungen) parts.push(`${r.anzahl.uebungen} Übungen`);
+      if (r.anzahl.videos) parts.push(`${r.anzahl.videos} Erklärvideo${r.anzahl.videos > 1 ? 's' : ''}`);
       status = `<div class="result-card ${r.neu ? 'neu' : 'ergaenzung'}">
         <div class="result-kind">${r.neu ? '✨ Neues Thema' : '➕ Ergänzung zu einem bekannten Thema'}</div>
         <h3>${fachIcon(r.fach)} ${esc(r.fach_name)} · ${esc(r.titel)}</h3>
@@ -1343,8 +1344,15 @@
   }
 
   // ---------- Erklärvideos ----------
+  // Feste Videos (videos.js) plus beim Hochladen erzeugte (data.videos)
+  function videosFuer(subj) {
+    const fest = L.videos ? L.videos.fuer(subj.name) : [];
+    const eigene = (subj.remote && subj.remote.data && Array.isArray(subj.remote.data.videos)) ? subj.remote.data.videos : [];
+    return fest.concat(eigene.filter((v) => v && v.svg && Array.isArray(v.schritte) && v.schritte.length));
+  }
+
   function renderVideos(subj, view) {
-    const liste = L.videos.fuer(subj.name);
+    const liste = videosFuer(subj);
     const zeig = (n) => {
       view.innerHTML = `
         <div class="video-list">${liste.map((v, k) => `<button type="button" class="video-chip ${k === n ? 'active' : ''}" data-n="${k}">🎬 ${esc(v.titel)}</button>`).join('')}</div>

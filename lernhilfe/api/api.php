@@ -165,6 +165,16 @@ function schema(): array
                 'erklaerung' => ['type' => 'string', 'description' => 'Kurzer Lösungsweg oder Begründung, sonst leer'],
             ])],
         ])],
+        'videos' => ['type' => 'array', 'description' => '1 bis 2 kurze Erklärvideos (siehe Anleitung im Systemprompt)', 'items' => $obj([
+            'titel' => $str,
+            'svg' => ['type' => 'string', 'description' => 'SVG-Inhalt (nur die Elemente, ohne <svg>-Hülle) für viewBox 0 0 400 260'],
+            'schritte' => ['type' => 'array', 'items' => $obj([
+                'say' => ['type' => 'string', 'description' => 'Was die Sprecherstimme in diesem Schritt sagt (1 bis 3 kurze Sätze)'],
+                'show' => ['type' => 'array', 'items' => $str, 'description' => 'ids, die in diesem Schritt eingeblendet werden'],
+                'hide' => ['type' => 'array', 'items' => $str, 'description' => 'ids, die in diesem Schritt ausgeblendet werden'],
+                'highlight' => ['type' => 'array', 'items' => $str, 'description' => 'ids, die in diesem Schritt kurz blinken'],
+            ])],
+        ])],
     ]);
 }
 
@@ -182,8 +192,15 @@ Deine Aufgaben:
    - stolperfallen: typische Fehler zu diesem Stoff.
    - uebungen: übernimm die Aufgaben von den Fotos und löse sie; ergänze passende eigene Übungen, sodass jede Regel und die wichtigsten Vokabeln geübt werden. Jede Lücke wird mit ___ markiert und hat in luecken genau einen Eintrag, in derselben Reihenfolge. Die Anzahl der ___ in frage muss gleich der Anzahl der luecken sein. Lösungen müssen eindeutig prüfbar sein: kurze Lücken statt freier Texte; gib erlaubte Varianten mit an. Bei Rechenaufgaben steht in loesungen nur die Zahl (Dezimalkomma wie in Deutschland ist erlaubt) und die Einheit in einheit.
 4. Gehört es zu einem bestehenden Thema, erzeuge nur das, was auf diesen Fotos neu ist, und wiederhole keine Vokabeln aus der Liste.
+5. videos: Erstelle 1 bis 2 kurze Erklärvideos (je 5 bis 8 Schritte, zusammen etwa eine Minute) zu den wichtigsten Regeln oder Begriffen von den Fotos. Ein Video ist eine Zeichnung, die Schritt für Schritt entsteht, während eine Sprecherstimme erklärt (say: kurze, kindgerechte Sätze; Zahlen und Zeichen ausschreiben, z. B. "Alpha", "70 Grad", "Alpha Strich").
+   Zeichnung (svg): nur die SVG-Elemente ohne <svg>-Hülle, Koordinatensystem 0 0 400 260, heller Hintergrund. Erlaubt sind g, path, line, circle, ellipse, rect, polygon, polyline, text und tspan, sonst nichts (keine Skripte, Bilder, Links, Stile oder Fremd-Elemente). Jedes Element, das in einem Schritt erscheinen soll, bekommt eine eindeutige id (nur a-z, 0-9, -) und taucht in show auf; Elemente ohne id sind von Anfang an sichtbar. Fertige Klassen (class):
+   - Linien: "v-line" (schwarz), "v-line v-line-t" (blau), "v-hl" (dicke rote Markierung), "v-z" (rote Hilfslinie); zusätzlich "v-draw" mit pathLength="1" an path/line, damit die Linie gezeichnet wird.
+   - Punkt: circle mit class "v-point" (r=4). Beschriftung: text mit "v-label" (zentriert), größer "v-label v-big", rot kursiv "v-label v-side-label".
+   - Winkel/Flächen: g mit class "v-c1" (rot), "v-c2" (blau) oder "v-c3" (grün), darin ein path mit class "v-sector" und optional text mit class "v-angle-label".
+   - Merkkasten: g mit class "v-box", darin rect (rx 8) und text, dessen x und y die Mitte des Kastens sind (wird dort zentriert).
+   Achte darauf, dass Beschriftungen nicht übereinander liegen und alles innerhalb von 0 bis 400 × 0 bis 260 bleibt. Bei Vokabel- oder Grammatik-Themen ohne Zeichnung nutze Merkkästen mit Beispielsätzen, die nacheinander erscheinen. Gehört es zu einem bestehenden Thema, erstelle Videos nur zu dem, was auf diesen Fotos neu ist.
 
-Erfinde keine Inhalte, die nicht zum Stoff auf den Fotos passen. Was auf den Fotos nicht lesbar ist, lässt du weg. Zeigen die Fotos kein Lernmaterial, setze ist_lernmaterial auf false und lass die Listen leer.
+Erfinde keine Inhalte, die nicht zum Stoff auf den Fotos passen. Was auf den Fotos nicht lesbar ist, lässt du weg. Zeigen die Fotos kein Lernmaterial, setze ist_lernmaterial auf false und lass die Listen (auch videos) leer.
 TXT;
 }
 
@@ -274,11 +291,68 @@ function analyze(): void
 }
 
 // Lücken und ___ in Einklang bringen, leere Einträge entfernen
+// SVG der Erklärvideos absichern: nur erlaubte Elemente/Attribute, keine Skripte oder Links
+function cleanSvg(string $svg, array &$ids): string
+{
+    $erlaubt = ['g', 'path', 'line', 'circle', 'ellipse', 'rect', 'polygon', 'polyline', 'text', 'tspan'];
+    $attrs = ['id', 'class', 'd', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'points',
+        'pathlength', 'transform', 'fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin',
+        'opacity', 'fill-opacity', 'stroke-opacity', 'text-anchor', 'dominant-baseline', 'font-size', 'font-weight', 'font-style', 'dx', 'dy'];
+    $doc = new DOMDocument();
+    $alt = libxml_use_internal_errors(true);
+    $ok = $doc->loadXML('<svg xmlns="http://www.w3.org/2000/svg">' . $svg . '</svg>', LIBXML_NONET);
+    libxml_clear_errors();
+    libxml_use_internal_errors($alt);
+    if (!$ok) return '';
+    $saeubern = function (DOMNode $n) use (&$saeubern, $erlaubt, $attrs, &$ids) {
+        foreach (iterator_to_array($n->childNodes) as $c) {
+            if ($c instanceof DOMText) continue;
+            if (!($c instanceof DOMElement) || !in_array(strtolower($c->localName), $erlaubt, true)) { $n->removeChild($c); continue; }
+            foreach (iterator_to_array($c->attributes) as $a) {
+                $name = strtolower($a->nodeName);
+                $wert = $a->nodeValue;
+                if (!in_array($name, $attrs, true) || preg_match('/url\(|javascript:|expression|[<>]/i', $wert)) { $c->removeAttributeNode($a); continue; }
+                if ($name === 'id') {
+                    if (!preg_match('/^[a-z][a-z0-9-]{0,40}$/i', $wert) || isset($ids[$wert])) { $c->removeAttribute('id'); continue; }
+                    $ids[$wert] = true;
+                }
+            }
+            if ($c->hasAttribute('id')) $c->setAttribute('class', trim($c->getAttribute('class') . ' v-el'));
+            $saeubern($c);
+        }
+    };
+    $saeubern($doc->documentElement);
+    $out = '';
+    foreach ($doc->documentElement->childNodes as $c) $out .= $doc->saveXML($c);
+    return mb_strlen($out) > 60000 ? '' : $out;
+}
+
+function cleanVideos(array $videos): array
+{
+    $out = [];
+    foreach (array_slice($videos, 0, 3) as $v) {
+        $ids = [];
+        $svg = cleanSvg((string)($v['svg'] ?? ''), $ids);
+        if ($svg === '') continue;
+        $schritte = [];
+        foreach (array_slice($v['schritte'] ?? [], 0, 12) as $s) {
+            $say = trim((string)($s['say'] ?? ''));
+            if ($say === '') continue;
+            $nur = fn ($l) => array_values(array_filter((array)$l, fn ($id) => is_string($id) && isset($ids[$id])));
+            $schritte[] = ['say' => mb_substr($say, 0, 400), 'show' => $nur($s['show'] ?? []), 'hide' => $nur($s['hide'] ?? []), 'highlight' => $nur($s['highlight'] ?? [])];
+        }
+        if (count($schritte) < 2) continue;
+        $out[] = ['id' => 'v' . bin2hex(random_bytes(4)), 'titel' => mb_substr(trim((string)($v['titel'] ?? 'Erklärvideo')), 0, 80), 'svg' => $svg, 'schritte' => $schritte];
+    }
+    return $out;
+}
+
 function cleanResult(array $r): array
 {
     $r['vokabeln'] = array_values(array_filter($r['vokabeln'] ?? [], fn ($v) => trim($v['begriff'] ?? '') !== '' && trim($v['bedeutung'] ?? '') !== ''));
     $r['grammatik'] = array_values(array_filter($r['grammatik'] ?? [], fn ($g) => trim($g['inhalt'] ?? '') !== ''));
     $r['stolperfallen'] = array_values(array_filter(array_map('trim', $r['stolperfallen'] ?? [])));
+    $r['videos'] = cleanVideos($r['videos'] ?? []);
     $uebungen = [];
     foreach ($r['uebungen'] ?? [] as $u) {
         $aufgaben = [];
@@ -347,6 +421,7 @@ function saveResult(array $r, array $themen, int $fotos, string $owner, bool $fu
         'grammatik' => $r['grammatik'],
         'stolperfallen' => $r['stolperfallen'],
         'uebungen' => array_map(fn ($u) => $u + ['datum' => $now], $r['uebungen']),
+        'videos' => $r['videos'],
     ];
 
     if ($target) {
@@ -360,6 +435,7 @@ function saveResult(array $r, array $themen, int $fotos, string $owner, bool $fu
         $d['grammatik'] = array_merge($d['grammatik'] ?? [], $neuerTeil['grammatik']);
         $d['stolperfallen'] = array_values(array_unique(array_merge($d['stolperfallen'] ?? [], $neuerTeil['stolperfallen'])));
         $d['uebungen'] = array_merge($d['uebungen'] ?? [], $neuerTeil['uebungen']);
+        $d['videos'] = array_merge($d['videos'] ?? [], $neuerTeil['videos']);
         $d['verlauf'][] = ['datum' => $now, 'fotos' => $fotos, 'titel' => $r['titel']];
         if (trim((string)($d['epoche'] ?? '')) === '') $d['epoche'] = trim((string)($r['epoche'] ?? ''));
         $stmt = db()->prepare('UPDATE lernhilfe_themen SET data = ? WHERE id = ? AND (besitzer = ? OR (besitzer IS NULL AND ?))');
@@ -396,6 +472,7 @@ function saveResult(array $r, array $themen, int $fotos, string $owner, bool $fu
             'vokabeln' => count($r['vokabeln']),
             'grammatik' => count($r['grammatik']),
             'uebungen' => count($r['uebungen']),
+            'videos' => count($r['videos']),
         ],
         'themen' => loadThemen(),
     ];

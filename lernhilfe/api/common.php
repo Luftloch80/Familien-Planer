@@ -228,6 +228,7 @@ function mergeThemen(PDO $pdo, int $zielId, int $quelleId, string $titel = ''): 
     $z['grammatik'] = array_merge($z['grammatik'] ?? [], $q['grammatik'] ?? []);
     $z['stolperfallen'] = array_values(array_unique(array_merge($z['stolperfallen'] ?? [], $q['stolperfallen'] ?? [])));
     $z['uebungen'] = array_merge($z['uebungen'] ?? [], $q['uebungen'] ?? []);
+    $z['videos'] = array_merge($z['videos'] ?? [], $q['videos'] ?? []);
     $z['verlauf'] = array_merge($z['verlauf'] ?? [], $q['verlauf'] ?? []);
     if (trim((string)($q['zusammenfassung'] ?? '')) !== '') {
         $z['zusammenfassung'] = trim(($z['zusammenfassung'] ?? '') . ' ' . $q['zusammenfassung']);
