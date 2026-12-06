@@ -109,6 +109,78 @@ function db(): PDO
         $dreieck = (int)$s->fetchColumn();
         if ($winkel && $dreieck) mergeThemen($pdo, $winkel, $dreieck, 'Geometrie: Winkel und Dreiecke');
     });
+    // Geometrie-Thema aufräumen: doppelte Erklärungen, Übungen und Stolperfallen
+    einmalig($pdo, 'aufraeumen_geometrie_2026_12_06', function (PDO $pdo) {
+        $s = $pdo->prepare("SELECT id, data FROM lernhilfe_themen WHERE fach = 'mathe' AND besitzer IS NULL AND titel = 'Geometrie: Winkel und Dreiecke' LIMIT 1");
+        $s->execute();
+        $row = $s->fetch();
+        if (!$row) return;
+        $d = json_decode($row['data'], true) ?: [];
+        $ordne = function (array $liste, array $reihenfolge): array {
+            $pos = array_flip($reihenfolge);
+            $i = 0;
+            $mit = array_map(function ($x) use (&$i, $pos) { return [$pos[$x['titel']] ?? 1000 + $i++, $x]; }, $liste);
+            usort($mit, fn ($a, $b) => $a[0] <=> $b[0]);
+            return array_map(fn ($m) => $m[1], $mit);
+        };
+
+        // Erklärungen
+        $g = array_values(array_filter($d['grammatik'] ?? [], fn ($x) => !in_array($x['titel'], ['Auf einen Blick', 'Nebenwinkel ausrechnen'], true)));
+        $d['grammatik'] = $ordne($g, ['Scheitelwinkel', 'Nebenwinkel', 'Wechselwinkel', 'Stufenwinkel', 'Griechische Buchstaben für Winkel',
+            'Scheitelpunkt und die Schreibweise mit Strich', 'Die vier Nebenwinkel-Gleichungen', 'Die vier Winkelarten auf einen Blick',
+            'An jedem Schnittpunkt gibt es nur zwei Winkelgrößen', 'Merksatz: Welche Winkelpaare gibt es wo?', 'So löst du Winkelaufgaben in Schritten',
+            'So beschriftet man ein Dreieck', 'Die 6 gängigen Dreiecksarten', '1. Gleichseitiges Dreieck', '2. Gleichschenkliges Dreieck']);
+
+        // Übungen
+        $u = [];
+        $regelExtra = [];
+        $ersteWinkel = true;
+        foreach ($d['uebungen'] ?? [] as $x) {
+            if ($x['titel'] === 'Winkel an einer einfachen Geradenkreuzung berechnen') continue;
+            if ($x['titel'] === 'Welche Regel gilt?') {
+                foreach ($x['aufgaben'] ?? [] as $a) {
+                    if (preg_match('/^(Stufenwinkel|Wechselwinkel) an Parallelen/u', $a['frage'])) $regelExtra[] = $a;
+                }
+                continue;
+            }
+            if ($x['titel'] === 'Winkel berechnen') {
+                if (!$ersteWinkel) $x['titel'] = 'Winkel berechnen mit griechischen Buchstaben';
+                $ersteWinkel = false;
+            }
+            if ($x['titel'] === 'Merksatz ergänzen') {
+                $x['aufgaben'] = array_values(array_filter($x['aufgaben'] ?? [], fn ($a) => !str_contains($a['frage'], 'zusätzlich Wechselwinkel und')));
+            }
+            $u[] = $x;
+        }
+        foreach ($u as &$x) if ($x['titel'] === 'Regeln merken') $x['aufgaben'] = array_merge($x['aufgaben'] ?? [], $regelExtra);
+        unset($x);
+        $d['uebungen'] = $ordne($u, ['Begriffe zuordnen', 'Regeln merken', 'Griechische Buchstaben', 'Merksatz ergänzen', 'Zählen',
+            'Winkel berechnen', 'Nebenwinkel berechnen', 'Alle vier Winkel am Scheitelpunkt', 'Winkel berechnen mit griechischen Buchstaben',
+            'Stufen- und Wechselwinkel mit griechischen Buchstaben', 'Kombinierte Aufgaben', 'Geschnittene Parallelen',
+            'Dreieck richtig beschriften', 'Dreiecksarten', 'Rechnen mit gleichseitigen Dreiecken', 'Rechnen mit gleichschenkligen Dreiecken']);
+
+        // Stolperfallen ohne Wiederholungen
+        $d['stolperfallen'] = [
+            'Nebenwinkel sind nicht gleich groß, sondern ergeben zusammen 180°. Bei 110° ist der Nebenwinkel 70°, nicht 110°.',
+            'Beim Nebenwinkel rechnest du 180° minus den Winkel, nicht 90° minus den Winkel.',
+            'Scheitelwinkel und Nebenwinkel nicht verwechseln: Der Scheitelwinkel liegt gegenüber, der Nebenwinkel direkt daneben.',
+            'Stufenwinkel liegen auf derselben Seite der schneidenden Geraden, Wechselwinkel auf verschiedenen Seiten. Das wird leicht verwechselt.',
+            'Stufen- und Wechselwinkel sind nur gleich groß, wenn die beiden geschnittenen Geraden wirklich parallel sind. Erst prüfen, welche Geraden parallel sind!',
+            'Stufen- und Wechselwinkel gibt es nur bei einer doppelten Geradenkreuzung (drei Geraden, nicht vier). An einer einzelnen Kreuzung gibt es nur Scheitel- und Nebenwinkel.',
+            "α' (alpha Strich) ist ein eigener Winkel: der Scheitelwinkel von α. Er ist gleich groß wie α, aber nicht derselbe Winkel.",
+            'δ (delta) nicht wie eine 6 schreiben, γ (gamma) nicht mit einem y verwechseln, und „beta“ schreibt man mit einem t.',
+            'Am Schnittpunkt gibt es immer nur zwei verschiedene Größen, eine spitze und eine stumpfe, z. B. 30° und 150°.',
+            'Bei Figuren mit mehreren Geraden in Schritten vorgehen: erst den Winkel am gleichen Schnittpunkt bestimmen, dann zur anderen Parallele „springen“.',
+            'Schätze am Ende: Sieht der Winkel spitz aus, muss er kleiner als 90° sein.',
+            'Seite a liegt dem Punkt A gegenüber und nicht an ihm dran. Seite a verbindet B und C.',
+            'Winkel α gehört zum Punkt A, β zu B und γ zu C. Diese Zuordnung nicht vertauschen.',
+            'Die Eckpunkte werden gegen den Uhrzeigersinn beschriftet.',
+            'Gleichseitig (alle drei Seiten gleich) und gleichschenklig (zwei Seiten gleich) nicht verwechseln.',
+            'Ein gleichseitiges Dreieck ist auch gleichschenklig, aber nicht umgekehrt.',
+            'Im gleichseitigen Dreieck ist jeder Winkel 60°, egal wie lang die Seiten sind.',
+        ];
+        $pdo->prepare('UPDATE lernhilfe_themen SET data = ? WHERE id = ?')->execute([json_encode($d, JSON_FLAGS), $row['id']]);
+    });
     // Gibt es noch keinen Admin, wird "Admin" angelegt. Sein erstes Passwort
     // kann nur mit dem Zugangscode (Secret LERNHILFE_CODE) festgelegt werden.
     $admins = (int)$pdo->query("SELECT COUNT(*) FROM lernhilfe_kinder WHERE rolle = 'admin'")->fetchColumn();
