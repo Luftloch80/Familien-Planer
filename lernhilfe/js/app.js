@@ -421,11 +421,13 @@
       deLabel: lang ? 'Deutsch' : 'Bedeutung',
       speakLang: lang && lang.speak,
       accents: lang && lang.accents,
-      tips: lang
+      tips: t.fach === 'mathe'
+        ? ['Begriffe und Erklärungen lesen.', 'Übungen machen und prüfen.', 'Fehler verbessern und nochmal prüfen.']
+        : lang
         ? ['Vokabeln laut lesen und lernen.', 'Mit Karteikarten und Vokabeltest üben.', 'Grammatik lesen, dann die Übungen machen.']
         : ['Erklärungen lesen.', 'Übungen machen und prüfen.', 'Fehler verbessern und nochmal prüfen.'],
       grammarLabel: d.wissen_titel || (lang ? 'Grammatik' : 'Wissen'),
-      vocabGroups: voc.length ? [{ title: 'Vokabeln', words: voc.map((v) => [v.begriff, v.bedeutung, v.erklaerung || '']) }] : [],
+      vocabGroups: voc.length ? [{ title: t.fach === 'mathe' ? 'Begriffe' : 'Vokabeln', words: voc.map((v) => [v.begriff, v.bedeutung, v.erklaerung || '']) }] : [],
       pitfalls: d.stolperfallen || [],
       grammar: (d.grammatik || []).map((g) => ({ title: g.titel, html: md(g.inhalt) })),
       exercises: (d.uebungen || []).map((u, i) => ({
@@ -460,10 +462,13 @@
     return Object.keys(FAECHER).filter((f) => set.has(f));
   }
 
+  // In Mathe gibt es statt Vokabeln nur Begriffe (keine Karteikarten, kein Vokabeltest)
+  const nurBegriffe = (subj) => subj.fach === 'mathe';
+
   function progressOf(subj) {
     const ex = exStats(subj);
     let pct = ex.total ? ex.done / ex.total : 0, parts = [];
-    const hasVoc = subj.vocabGroups && subj.vocabGroups.length && allWords(subj).length;
+    const hasVoc = !nurBegriffe(subj) && subj.vocabGroups && subj.vocabGroups.length && allWords(subj).length;
     if (hasVoc) {
       const v = vocabStats(subj);
       parts.push(`${v.known} / ${v.total} Vokabeln sicher`);
@@ -564,7 +569,11 @@
   function tabsFor(subj) {
     if (subj.id === 'mathe') return [['wissen', 'Wissen'], ['uebungen', 'Übungen'], ['training', 'Training']];
     const t = [];
-    if (subj.vocabGroups && subj.vocabGroups.some((g) => g.words.length)) t.push(['vokabeln', 'Vokabeln'], ['karten', 'Karteikarten'], ['test', 'Vokabeltest']);
+    if (subj.vocabGroups && subj.vocabGroups.some((g) => g.words.length)) {
+      // Mathe: nur eine Begriffsliste, ohne Karteikarten und Vokabeltest
+      if (nurBegriffe(subj)) t.push(['vokabeln', 'Begriffe']);
+      else t.push(['vokabeln', 'Vokabeln'], ['karten', 'Karteikarten'], ['test', 'Vokabeltest']);
+    }
     if (subj.grammar && subj.grammar.length) t.push(['grammatik', subj.grammarLabel || 'Grammatik']);
     if (subj.exercises && subj.exercises.length) t.push(['uebungen', 'Übungen']);
     if (L.videos && L.videos.fuer(subj.name).length) t.push(['videos', '🎬 Videos']);
@@ -638,10 +647,10 @@
       }
       const words = allWords(s);
       if (opt.vokabeln && words.length) {
-        h += `<div class="p-block"><h3>Vokabeln</h3><table class="p-vocab"><thead><tr><th>#</th><th>${esc(s.langLabel)}</th><th>${esc(deL(s))}</th></tr></thead><tbody>
+        h += `<div class="p-block"><h3>${nurBegriffe(s) ? 'Begriffe' : 'Vokabeln'}</h3><table class="p-vocab"><thead><tr><th>#</th><th>${esc(s.langLabel)}</th><th>${esc(deL(s))}</th></tr></thead><tbody>
           ${words.map((w, i) => `<tr><td>${i + 1}</td><td>${esc(w.fr)}</td><td>${esc(w.de)}${w.ex ? `<br><small>${esc(w.ex)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
       }
-      if (opt.test && words.length) {
+      if (opt.test && words.length && !nurBegriffe(s)) {
         const half = Math.ceil(words.length / 2);
         const left = words.slice(0, half), right = words.slice(half);
         const rows = [];
@@ -1446,7 +1455,7 @@
             <thead><tr><th class="num">#</th><th>${subj.langLabel}</th>${isEn ? '<th class="hide-sm">Erklärung</th>' : ''}<th>${deL(subj)}</th></tr></thead>
             <tbody>${allWords(subj, gi).map((w) => `
               <tr>
-                <td class="num"><span class="dot b${boxOf(w)}" title="Lernstand"></span></td>
+                <td class="num">${nurBegriffe(subj) ? '' : `<span class="dot b${boxOf(w)}" title="Lernstand"></span>`}</td>
                 <td><span class="cell" data-side="fr">${esc(w.fr)}</span> ${speakBtn(w.fr, subj)}</td>
                 ${isEn ? `<td class="hide-sm muted">${esc(w.ex || '')}</td>` : ''}
                 <td><span class="cell" data-side="de">${esc(w.de)}</span></td>
@@ -1455,7 +1464,7 @@
           </table></div>
         </section>`).join('')}
       ${subj.pitfalls && subj.pitfalls.length ? `<section class="card warn-card"><h2>Stolperfallen</h2><ul>${subj.pitfalls.map((p) => `<li>${subj.remote ? esc(p) : p}</li>`).join('')}</ul></section>` : ''}
-      <p class="legend small muted"><span class="dot b0"></span> neu <span class="dot b1"></span> geübt <span class="dot b2"></span> sicher <span class="dot b4"></span> sitzt</p>`;
+      ${nurBegriffe(subj) ? '' : '<p class="legend small muted"><span class="dot b0"></span> neu <span class="dot b1"></span> geübt <span class="dot b2"></span> sicher <span class="dot b4"></span> sitzt</p>'}`;
 
     function apply(c) {
       store.prefs.cover = c; save();
