@@ -588,3 +588,43 @@ select, input[type=text], input[type=password], textarea { background: #2a2a2a; 
 .pic-opt.sel { border-color: #fff; }
 .pic-page .actions { justify-content: center; }
 .tile-privat { position: absolute; left: 10px; bottom: 30px; font-size: .8rem; opacity: .85; }
+
+/* Erklärvideos */
+.video-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.video-chip { font: inherit; font-size: .92rem; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.video-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.video-title { margin: 6px 0 10px; }
+.v-player { background: #000; border-radius: 8px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.5); max-width: 760px; }
+.v-stage { background: #fbfaf6; }
+.v-stage svg { display: block; width: 100%; height: auto; font-family: system-ui, sans-serif; }
+.v-sub { min-height: 3.6em; padding: 10px 14px; color: #fff; background: #111; font-size: 1.02rem; line-height: 1.4; }
+.v-bar { height: 4px; background: #333; }
+.v-bar span { display: block; height: 100%; background: var(--accent); transition: width .4s ease; }
+.v-controls { display: flex; gap: 8px; padding: 10px; background: #111; flex-wrap: wrap; }
+.v-controls .btn { padding: 8px 14px; }
+.v-el { opacity: 0; transition: opacity .6s ease; }
+.v-el.v-on { opacity: 1; }
+.v-draw { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.2s ease, opacity .2s; }
+.v-draw.v-on { stroke-dashoffset: 0; }
+.v-el.v-instant { transition: none; }
+.v-line { stroke: #1d2233; stroke-width: 3; fill: none; stroke-linecap: round; }
+.v-line-t { stroke: #1c7ed6; }
+.v-side { stroke-width: 3.5; }
+.v-hl { stroke: #e50914; stroke-width: 6; opacity: 0; }
+.v-hl.v-on { opacity: .85; }
+.v-z { stroke: #e50914; stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .7; }
+.v-point { fill: #1d2233; }
+.v-label { fill: #1d2233; font-size: 16px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; }
+.v-big { font-size: 22px; }
+.v-side-label { fill: #c92a2a; font-style: italic; }
+.v-mark { fill: #868e96; font-size: 13px; }
+.v-sector { stroke-width: 2; }
+.v-c1 .v-sector { fill: rgba(229, 9, 20, .25); stroke: #e50914; }
+.v-c2 .v-sector { fill: rgba(28, 126, 214, .25); stroke: #1c7ed6; }
+.v-c3 .v-sector { fill: rgba(43, 138, 62, .25); stroke: #2b8a3e; }
+.v-angle-label { font-size: 16px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; fill: #1d2233; }
+.v-el.v-hi { animation: vpuls 1s ease-in-out 3; }
+@keyframes vpuls { 50% { opacity: .35; } }
+.v-box rect { fill: #fff; stroke: #1d2233; stroke-width: 1.5; }
+.v-box text { font-size: 13.5px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; fill: #1d2233; }
+@media (prefers-reduced-motion: reduce) { .v-el, .v-draw { transition: none; } .v-el.v-hi { animation: none; } }

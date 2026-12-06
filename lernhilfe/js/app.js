@@ -567,6 +567,7 @@
     if (subj.vocabGroups && subj.vocabGroups.some((g) => g.words.length)) t.push(['vokabeln', 'Vokabeln'], ['karten', 'Karteikarten'], ['test', 'Vokabeltest']);
     if (subj.grammar && subj.grammar.length) t.push(['grammatik', subj.grammarLabel || 'Grammatik']);
     if (subj.exercises && subj.exercises.length) t.push(['uebungen', 'Übungen']);
+    if (L.videos && L.videos.fuer(subj.name).length) t.push(['videos', '🎬 Videos']);
     if (!t.length) t.push(['leer', 'Inhalt']);
     return t;
   }
@@ -1317,6 +1318,21 @@
     return remote.filter((x) => x.id !== t.id && x.fach === t.fach && !!x.privat === !!t.privat);
   }
 
+  // ---------- Erklärvideos ----------
+  function renderVideos(subj, view) {
+    const liste = L.videos.fuer(subj.name);
+    const zeig = (n) => {
+      view.innerHTML = `
+        <div class="video-list">${liste.map((v, k) => `<button type="button" class="video-chip ${k === n ? 'active' : ''}" data-n="${k}">🎬 ${esc(v.titel)}</button>`).join('')}</div>
+        <h2 class="video-title">${esc(liste[n].titel)}</h2>
+        <div id="videoBox"></div>
+        <p class="muted small">Die Stimme kommt von deinem Gerät. Ton an! Ohne Ton kannst du die Untertitel lesen und mit ⏭ weiterschalten.</p>`;
+      view.querySelectorAll('.video-chip').forEach((b) => b.addEventListener('click', () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); zeig(+b.dataset.n); }));
+      L.videos.player(view.querySelector('#videoBox'), liste[n]);
+    };
+    zeig(0);
+  }
+
   // ---------- Themenseite ----------
   function renderSubject(subj, tab, tabs) {
     document.title = `${subj.name} – Lernflix`;
@@ -1358,6 +1374,7 @@
       wissen: renderGrammar,
       uebungen: renderExercises,
       training: renderTraining,
+      videos: renderVideos,
       leer: (s, v) => { v.innerHTML = '<p class="muted">Zu diesem Thema gibt es noch keine Inhalte.</p>'; },
     })[tab](subj, view);
     const epForm = document.getElementById('epForm');
