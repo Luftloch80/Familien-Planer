@@ -725,9 +725,9 @@
       ${epochenOf(fach).map((g) => `<section class="epoche">
         <div class="epoche-head">
           <h2>${g.name ? 'Epoche: ' + esc(g.name) : esc(OHNE_EPOCHE)}</h2>
-          <a class="btn" href="${printLink(fach, g.name)}" title="Alle Themen dieser Epoche als Lernheft drucken oder als PDF speichern">🖨️ Lern-PDF drucken</a>
         </div>
         <div class="topic-list">${g.topics.map((x) => topicCard(x)).join('')}</div>
+        <a class="btn epoche-print" href="${printLink(fach, g.name)}" title="Alle Themen dieser Epoche als Lernheft drucken oder als PDF speichern">🖨️ Lern-PDF drucken</a>
       </section>`).join('') || '<p class="muted">Noch keine Themen.</p>'}
       ${darfMaterial() ? `<a class="btn" href="#/fotos">📷 Neues Material zu ${esc(fachName(fach))} hinzufügen</a>` : ''}`;
   }
