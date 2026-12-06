@@ -4,6 +4,11 @@ name: Lernflix Themen anzeigen
 # (Fach, Epoche, Titel, Inhalt kurz), um Doppelungen zu finden.
 on:
   workflow_dispatch:
+    inputs:
+      thema_id:
+        description: 'Optional: id eines Themas, dessen vollständiger Inhalt ausgegeben wird'
+        required: false
+        default: ''
   push:
     branches: [main]
     paths: ['.github/workflows/lernflix-themen.yml']
@@ -15,6 +20,7 @@ jobs:
       - name: Themen auflisten
         env:
           SITE: ${{ secrets.LERNHILFE_URL || 'https://lernhilfe.luftloch.com' }}
+          THEMA_ID: ${{ github.event.inputs.thema_id }}
         run: |
           curl -sS -m 30 "$SITE/api/api.php?action=list" -o themen.json
           python3 - <<'PY'
@@ -28,4 +34,11 @@ jobs:
               print("   Erklärungen: " + " / ".join(g.get('titel','') for g in x.get('grammatik',[])))
               print("   Übungen: " + " / ".join(u.get('titel','') for u in x.get('uebungen',[])))
               print("   Auswertungen: " + " / ".join(f"{v.get('datum','')[:10]} {v.get('titel','')} ({v.get('fotos','?')} Fotos)" for v in x.get('verlauf',[])))
+          import os
+          tid = os.environ.get('THEMA_ID', '').strip()
+          if tid:
+              for t in d.get('themen', []):
+                  if str(t['id']) == tid:
+                      print('===== VOLLSTÄNDIG =====')
+                      print(json.dumps(t, ensure_ascii=False, indent=1))
           PY
